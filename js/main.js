@@ -21,11 +21,16 @@ let deferredInstallPrompt = null;
 const btnInstallPwa = document.getElementById('btn-install-pwa');
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
+  const registerSw = () => {
     navigator.serviceWorker.register('./sw.js').catch((err) => {
       console.warn('Service Worker 註冊略過:', err);
     });
-  });
+  };
+  if (document.readyState === 'complete') {
+    registerSw();
+  } else {
+    window.addEventListener('load', registerSw);
+  }
 }
 
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -913,7 +918,15 @@ function drawSurfaceRadar(elapsed) {
 // ============================================================================
 // 9. RWD 視窗尺寸與動態 FOV 自適應、主動畫迴圈
 // ============================================================================
+let wasMobileViewport = isMobileViewport();
+
 window.addEventListener('resize', () => {
+  const nowMobile = isMobileViewport();
+  if (nowMobile && !wasMobileViewport) {
+    document.body.classList.add('mobile-hide-left', 'mobile-hide-right');
+  }
+  wasMobileViewport = nowMobile;
+
   camera.fov = computeResponsiveFov();
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
   camera.updateProjectionMatrix();
