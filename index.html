@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="description" content="以 Three.js 與 Tone.js 製作的擬真 3D 國際機場數位雙生與互動營運沙盒，包含航廈大廳、動態起降客機、VIP 直升機、機場捷運、美食廣場、兒童遊樂區、頂樓觀景台與過境旅館，支援桌面與手機 RWD 觸控及 PWA 離線安裝。" />
+  <meta name="theme-color" content="#f5b700" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="3D國際機場" />
+
+  <title>TPE-X 國際機場 3D 數位雙生與互動營運中心</title>
+
+  <!-- PWA Manifest 與多平台圖示 -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+
+  <!-- Tone.js 音訊合成引擎 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Three.js ES Modules -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 畫布容器 -->
+  <div id="canvas-container" aria-label="國際機場 3D 互動場景"></div>
+
+  <!-- 3D 物件浮動標籤層 -->
+  <div id="labels-layer"></div>
+
+  <!-- 頂部機場導視與氣象資訊列 -->
+  <header id="top-bar">
+    <div class="airport-brand">
+      <div class="wayfinding-badge">TPE·INTL</div>
+      <div class="brand-titles">
+        <h1>亞太樞紐國際機場 3D 全域互動旗艦沙盒</h1>
+        <p id="atc-ticker">ATIS 通播：全場域開放互動 · 機場捷運直達車、VIP 直升機、免稅水舞廣場、檢疫犬豆豆、美食區、遊樂區、觀景台與過境旅館運作中！</p>
+      </div>
+    </div>
+
+    <div class="metar-strip" aria-label="即時氣象與時間儀表">
+      <div class="telemetry-cell">
+        <span class="cell-label">當地時間</span>
+        <span class="cell-val mono" id="ui-clock">18:50:00</span>
+      </div>
+      <div class="telemetry-cell">
+        <span class="cell-label">場面風向/風速</span>
+        <span class="cell-val mono" id="ui-wind">050° / 12 KT</span>
+      </div>
+      <div class="telemetry-cell hide-tablet">
+        <span class="cell-label">綠能微電網</span>
+        <span class="cell-val mono" id="ui-qnh">4.8 MW RE100</span>
+      </div>
+      <div class="telemetry-cell hide-tablet">
+        <span class="cell-label">跑道能見度</span>
+        <span class="cell-val mono" id="ui-vis">10.0 KM</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-install-pwa" class="action-btn install-pwa-btn hidden" title="將 3D 國際機場安裝至桌面或手機主畫面，支援離線開啟">
+        <span>📲 安裝 App</span>
+      </button>
+      <button id="btn-audio" class="action-btn audio-off" title="開啟或關閉 Tone.js 機場環境與航空音效">
+        <span class="dot-indicator"></span>
+        <span id="audio-btn-text">啟動音訊</span>
+      </button>
+      <button id="btn-mobile-fids" class="action-btn mobile-only-btn" title="開啟航班與一鍵調度選單">
+        <span>調度面板</span>
+      </button>
+      <button id="btn-toggle-hud" class="action-btn" title="收合或展開儀表板">
+        <span id="hud-btn-text">儀表切換</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 左側儀表板：航班動態顯示系統 (FIDS) 與航廈各區調度 -->
+  <aside id="left-hud" class="hud-panel" aria-label="航班動態與調度面板">
+    <div class="panel-header">
+      <span class="sign-tag">A</span>
+      <h2>航班資訊顯示器 FIDS</h2>
+      <span class="live-pill">即時同步</span>
+      <button class="panel-close-btn mobile-only-btn" data-close="left" aria-label="關閉航班調度面板">✕</button>
+    </div>
+    <div class="fids-table-wrap">
+      <table class="fids-table">
+        <thead>
+          <tr>
+            <th>航班</th>
+            <th>目的地/來源</th>
+            <th>登機門</th>
+            <th>狀態</th>
+          </tr>
+        </thead>
+        <tbody id="fids-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="subsystem-meters">
+      <div class="panel-subhead">航廈與立體樞紐即時運轉指標</div>
+      <div class="meter-row">
+        <span>1號空橋與機坪供電</span>
+        <span class="mono" id="val-jetbridge">對接就緒 400Hz</span>
+      </div>
+      <div class="meter-bar"><div class="meter-fill" id="bar-jetbridge" style="width: 100%"></div></div>
+
+      <div class="meter-row">
+        <span>B1 行李分揀與檢疫巡查</span>
+        <span class="mono" id="val-baggage">1.4 m/s 運轉中</span>
+      </div>
+      <div class="meter-bar"><div class="meter-fill accent-amber" id="bar-baggage" style="width: 82%"></div></div>
+
+      <div class="meter-row">
+        <span>A12 機場捷運與綠能發電</span>
+        <span class="mono" id="val-lifestyle">直達車準點 · 4.8MW</span>
+      </div>
+      <div class="meter-bar"><div class="meter-fill" id="bar-lifestyle" style="width: 90%"></div></div>
+    </div>
+
+    <div class="dispatch-controls">
+      <div class="panel-subhead">全場域一鍵動態調度控制台</div>
+      <div class="dispatch-grid">
+        <button id="btn-dispatch-flight" class="cmd-btn primary-amber">✈ JX802 後推起飛</button>
+        <button id="btn-heli-tour" class="cmd-btn primary-amber">🚁 VIP 直升機升空</button>
+        <button id="btn-mrt-arrive" class="cmd-btn">🚆 呼叫機捷進站</button>
+        <button id="btn-water-salute" class="cmd-btn">🚒 消防車水門禮敬</button>
+        <button id="btn-fountain-show" class="cmd-btn">⛲ 免稅廣場水舞秀</button>
+        <button id="btn-food-order" class="cmd-btn">🍜 美食機器人送餐</button>
+        <button id="btn-toggle-bridge" class="cmd-btn">伸縮 Gate A1 空橋</button>
+        <button id="btn-pa-chime" class="cmd-btn">🔔 航廈登機鐘聲</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右側儀表板：ASDE-X 場面監視雷達 + 互動目標檢視器 -->
+  <aside id="right-hud" class="hud-panel" aria-label="場面雷達與互動資訊面板">
+    <div class="panel-header">
+      <span class="sign-tag">R</span>
+      <h2>場面監視雷達 ASDE-X</h2>
+      <span class="mono small-coord" id="radar-range">RNG 240M</span>
+      <button class="panel-close-btn mobile-only-btn" data-close="right" aria-label="關閉雷達與互動面板">✕</button>
+    </div>
+    <div class="radar-box">
+      <canvas id="radar-canvas" width="240" height="164"></canvas>
+      <div class="radar-legend">
+        <span><i class="blip aircraft"></i>航機/直升機</span>
+        <span><i class="blip gse"></i>勤務車</span>
+        <span><i class="blip person"></i>組員</span>
+      </div>
+    </div>
+
+    <!-- 選定人物或設施的詳細互動資訊卡 -->
+    <div id="inspector-card" class="inspector-section">
+      <div class="panel-subhead">互動目標遙測與角色對話</div>
+      <div id="inspector-empty" class="inspector-placeholder">
+        點擊場景中的<strong>機長、檢疫犬豆豆、主廚、小朋友、航迷阿凱、轉機住客</strong>，或點選<strong>客機、VIP 直升機、機場捷運、免稅水舞、美食區、遊樂區、觀景台、過境旅館、e-Gate、綠能風機</strong>體驗豐富互動！
+      </div>
+      <div id="inspector-content" class="hidden">
+        <div class="inspector-title-row">
+          <span class="target-badge" id="insp-category">人物</span>
+          <h3 id="insp-name">—</h3>
+        </div>
+        <p id="insp-dialogue" class="insp-quote">「準備就緒。」</p>
+        <div id="insp-metrics" class="insp-kv-grid"></div>
+        <div class="insp-actions">
+          <button id="btn-insp-interact" class="cmd-btn primary-amber">執行互動動作</button>
+          <button id="btn-insp-focus" class="cmd-btn">鏡頭追蹤鎖定</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 底部雙層導覽塢：第一排全場域 10 大主題視角與回到全景；第二排光影天氣與手勢說明 -->
+  <nav id="bottom-dock" aria-label="視角切換與環境控制">
+    <div class="dock-row">
+      <button id="btn-reset-panorama" class="panorama-reset-btn" title="立即將攝影機平滑復位至國際機場全景鳥瞰視角">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3">
+          <path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>回到全景</span>
+      </button>
+
+      <div class="cam-presets" role="group" aria-label="場域快速視角">
+        <button class="preset-btn" data-cam="apron">停機坪空橋</button>
+        <button class="preset-btn highlight-zone" data-cam="plaza">⛲ 1F 免稅水舞與檢疫犬</button>
+        <button class="preset-btn highlight-zone" data-cam="foodcourt">🍜 2F 美食區</button>
+        <button class="preset-btn highlight-zone" data-cam="kidszone">🎠 1F 兒童遊樂區</button>
+        <button class="preset-btn highlight-zone" data-cam="skydeck">🔭 RF 賞機觀景台</button>
+        <button class="preset-btn highlight-zone" data-cam="hotel">🛌 2F 過境旅館</button>
+        <button class="preset-btn highlight-zone" data-cam="mrt">🚆 機場捷運站</button>
+        <button class="preset-btn highlight-zone" data-cam="helipad">🚁 VIP 直升機坪</button>
+        <button class="preset-btn" data-cam="runway">05L 跑道水門</button>
+        <button class="preset-btn" data-cam="green">☀️ 綠能風機群</button>
+      </div>
+    </div>
+
+    <div class="dock-row secondary-row">
+      <div class="env-switcher" role="group" aria-label="光影時段與天氣">
+        <span class="env-caption">環境光影：</span>
+        <button class="env-btn" data-time="day">晴朗白晝</button>
+        <button class="env-btn active" data-time="dusk">黃金暮色</button>
+        <button class="env-btn" data-time="night">夜間助航燈海</button>
+        <button class="env-btn" id="btn-rain" data-rain="off">🌧 降雨模擬</button>
+      </div>
+      <div id="gesture-hint" role="status">
+        <span class="desktop-tip">桌面：左鍵拖曳旋轉 · 右鍵平移 · 滾輪縮放 · 點擊任何人物或設施互動</span>
+        <span class="mobile-tip">手機：單指拖曳旋轉 · 雙指開合縮放 · 輕點標籤或物件互動</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 載入遮罩 -->
+  <div id="loading-overlay">
+    <div class="loader-box">
+      <div class="wayfinding-badge large">TPE·3D</div>
+      <h2>正在建構國際機場旗艦 3D 全域模型與立體交通樞紐…</h2>
+      <p id="loading-status">載入機場捷運、VIP 直升機、免稅水舞、檢疫神犬、美食區、遊樂區、觀景台與過境旅館</p>
+      <div class="loader-progress"><div class="loader-bar" id="loader-bar"></div></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

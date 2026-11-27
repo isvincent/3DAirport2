@@ -1,0 +1,939 @@
+:root {
+  --bg-deep: #09111a;
+  --panel-bg: rgba(11, 20, 31, 0.86);
+  --panel-border: rgba(125, 162, 196, 0.26);
+  --sign-amber: #f5b700;
+  --sign-amber-dark: #191405;
+  --avionics-cyan: #22d3ee;
+  --radar-green: #34d399;
+  --alert-coral: #fb7185;
+  --text-main: #eef4fa;
+  --text-muted: #93a8be;
+  --font-display: 'Chakra Petch', 'Noto Sans TC', sans-serif;
+  --font-body: 'Noto Sans TC', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg-deep);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  user-select: none;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--sign-amber);
+  outline-offset: 2px;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+  z-index: 1;
+}
+
+#canvas-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 3D 浮動指標標籤層 */
+#labels-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  overflow: hidden;
+}
+
+.world-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: rgba(10, 18, 28, 0.86);
+  border: 1px solid rgba(245, 183, 0, 0.55);
+  border-left: 3px solid var(--sign-amber);
+  border-radius: 3px;
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.world-label:hover,
+.world-label.selected {
+  background: rgba(245, 183, 0, 0.95);
+  color: var(--sign-amber-dark);
+  border-color: #fff3b0;
+  font-weight: 700;
+  z-index: 8;
+}
+
+.world-label .tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--avionics-cyan);
+}
+
+.world-label.person-tag {
+  border-left-color: var(--avionics-cyan);
+  border-color: rgba(34, 211, 238, 0.5);
+}
+
+.world-label .speech-pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(240px, 76vw);
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 6px 11px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: normal;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  border-bottom: 3px solid var(--sign-amber);
+  pointer-events: none;
+  animation: popIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.94); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+/* 頂部國際機場導視橫條 */
+#top-bar {
+  position: fixed;
+  top: calc(10px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  right: calc(12px + var(--safe-right));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-top: 3px solid var(--sign-amber);
+  border-radius: 4px;
+  backdrop-filter: blur(12px);
+}
+
+.airport-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.wayfinding-badge {
+  background: var(--sign-amber);
+  color: var(--sign-amber-dark);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  padding: 5px 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.wayfinding-badge.large {
+  font-size: 18px;
+  padding: 6px 14px;
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+.brand-titles {
+  min-width: 0;
+}
+
+.brand-titles h1 {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-titles p {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metar-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 12px;
+  background: rgba(4, 10, 17, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.telemetry-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.cell-label {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.cell-val {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--avionics-cyan);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 11px;
+  background: rgba(25, 41, 61, 0.88);
+  color: var(--text-main);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.action-btn:hover {
+  background: rgba(38, 62, 92, 0.95);
+  border-color: var(--sign-amber);
+}
+
+.install-pwa-btn {
+  background: rgba(245, 183, 0, 0.2);
+  border-color: var(--sign-amber);
+  color: #fde047;
+}
+
+.dot-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.action-btn.audio-on {
+  border-color: var(--radar-green);
+  background: rgba(16, 56, 46, 0.78);
+}
+
+.action-btn.audio-on .dot-indicator {
+  background: var(--radar-green);
+  box-shadow: 0 0 8px var(--radar-green);
+}
+
+.mobile-only-btn {
+  display: none;
+}
+
+.panel-close-btn {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: var(--text-muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 左右航電與導視儀表板 */
+.hud-panel {
+  position: fixed;
+  top: calc(72px + var(--safe-top));
+  z-index: 18;
+  width: 286px;
+  max-height: calc(100dvh - 175px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  padding: 10px 12px;
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.hud-panel::-webkit-scrollbar { width: 4px; }
+.hud-panel::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 2px;
+}
+
+#left-hud { left: calc(12px + var(--safe-left)); }
+#right-hud { right: calc(12px + var(--safe-right)); }
+
+body.hud-collapsed #left-hud {
+  transform: translateX(-320px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.hud-collapsed #right-hud {
+  transform: translateX(320px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.sign-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  background: var(--sign-amber);
+  color: var(--sign-amber-dark);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.panel-header h2 {
+  font-size: 13.5px;
+  font-weight: 700;
+  flex: 1;
+  color: #ffffff;
+}
+
+.live-pill {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  background: rgba(52, 211, 153, 0.16);
+  color: var(--radar-green);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  border-radius: 2px;
+}
+
+.small-coord {
+  font-size: 10.5px;
+  color: var(--radar-green);
+}
+
+.fids-table-wrap {
+  background: #060c14;
+  border: 1px solid rgba(245, 183, 0, 0.28);
+  border-radius: 3px;
+  padding: 4px 6px;
+}
+
+.fids-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.fids-table th {
+  text-align: left;
+  color: var(--sign-amber);
+  font-weight: 600;
+  padding: 3px;
+  border-bottom: 1px solid rgba(245, 183, 0, 0.25);
+  font-size: 10.5px;
+}
+
+.fids-table td {
+  padding: 4px 3px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.12);
+  font-family: var(--font-mono);
+}
+
+.fids-table tr:last-child td { border-bottom: none; }
+.fids-table tr.clickable-row { cursor: pointer; }
+.fids-table tr.clickable-row:hover { background: rgba(245, 183, 0, 0.12); }
+
+.status-boarding { color: var(--radar-green); font-weight: 700; }
+.status-taxi { color: var(--sign-amber); font-weight: 700; }
+.status-takeoff { color: var(--avionics-cyan); font-weight: 700; }
+.status-landing { color: #fb923c; font-weight: 700; }
+
+.panel-subhead {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.subsystem-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meter-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.meter-bar {
+  height: 5px;
+  background: rgba(148, 163, 184, 0.16);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 2px;
+}
+
+.meter-fill {
+  height: 100%;
+  background: var(--avionics-cyan);
+  transition: width 0.35s ease;
+}
+
+.meter-fill.accent-amber { background: var(--sign-amber); }
+
+.dispatch-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.cmd-btn {
+  padding: 6.5px 7px;
+  background: rgba(22, 36, 54, 0.9);
+  color: var(--text-main);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.cmd-btn:hover {
+  background: rgba(36, 58, 86, 0.95);
+  border-color: var(--avionics-cyan);
+}
+
+.cmd-btn:active { transform: translateY(1px); }
+
+.cmd-btn.primary-amber {
+  background: var(--sign-amber);
+  color: var(--sign-amber-dark);
+  border-color: #ffd24c;
+  font-weight: 700;
+}
+
+.cmd-btn.primary-amber:hover { background: #ffc826; }
+
+/* 場面雷達盒 */
+.radar-box {
+  background: #040d0b;
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  border-radius: 3px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+#radar-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 2px;
+}
+
+.radar-legend {
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.blip {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.blip.aircraft { background: #34d399; }
+.blip.gse { background: #f5b700; }
+.blip.person { background: #22d3ee; }
+
+/* 互動目標面板 */
+.inspector-section {
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  padding-top: 8px;
+}
+
+.inspector-placeholder {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  background: rgba(6, 13, 22, 0.55);
+  padding: 8px;
+  border-radius: 3px;
+  border-left: 2px solid var(--sign-amber);
+}
+
+.inspector-placeholder strong { color: var(--text-main); }
+.hidden { display: none !important; }
+
+.inspector-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+}
+
+.target-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  background: rgba(34, 211, 238, 0.18);
+  color: var(--avionics-cyan);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.inspector-title-row h3 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.insp-quote {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #fef08a;
+  background: rgba(245, 183, 0, 0.1);
+  border-left: 3px solid var(--sign-amber);
+  padding: 6px 8px;
+  border-radius: 2px;
+  margin-bottom: 7px;
+}
+
+.insp-kv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.insp-kv {
+  background: rgba(5, 11, 19, 0.65);
+  padding: 4px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.insp-kv .k {
+  display: block;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.insp-kv .v {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.insp-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+/* 底部雙層導覽與「回到全景」控制塢 */
+#bottom-dock {
+  position: fixed;
+  bottom: calc(10px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 11px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 5px;
+  backdrop-filter: blur(12px);
+}
+
+.dock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dock-row::-webkit-scrollbar { display: none; }
+
+.secondary-row {
+  padding-top: 5px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.panorama-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  background: var(--sign-amber);
+  color: var(--sign-amber-dark);
+  border: none;
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(245, 183, 0, 0.35);
+  transition: background 0.15s, transform 0.1s;
+}
+
+.panorama-reset-btn:hover { background: #ffc929; }
+.panorama-reset-btn:active { transform: scale(0.97); }
+
+.cam-presets,
+.env-switcher {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.env-caption {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.preset-btn,
+.env-btn {
+  padding: 5px 7.5px;
+  background: rgba(21, 35, 52, 0.85);
+  color: var(--text-main);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.preset-btn.highlight-zone {
+  border-color: rgba(245, 183, 0, 0.45);
+  background: rgba(34, 48, 68, 0.9);
+}
+
+.preset-btn:hover,
+.env-btn:hover {
+  border-color: var(--sign-amber);
+  color: #ffffff;
+}
+
+.preset-btn.active,
+.env-btn.active {
+  background: rgba(34, 211, 238, 0.22);
+  border-color: var(--avionics-cyan);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+#gesture-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  padding-left: 6px;
+}
+
+.mobile-tip { display: none; }
+
+/* 載入畫面 */
+#loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: radial-gradient(circle at 50% 40%, #112236 0%, #060c14 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  transition: opacity 0.5s ease;
+}
+
+#loading-overlay.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loader-box {
+  max-width: 460px;
+  width: 100%;
+  text-align: center;
+}
+
+.loader-box h2 {
+  font-size: 18.5px;
+  margin-bottom: 8px;
+  color: #ffffff;
+}
+
+.loader-box p {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 18px;
+}
+
+.loader-progress {
+  height: 5px;
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.loader-bar {
+  height: 100%;
+  width: 25%;
+  background: var(--sign-amber);
+  transition: width 0.3s ease;
+}
+
+/* ============================================================================
+   RWD 響應式斷點 1：中小型筆電與平板橫向 (<= 1180px)
+   ============================================================================ */
+@media (max-width: 1180px) {
+  .hide-tablet { display: none; }
+
+  .hud-panel {
+    width: 256px;
+  }
+}
+
+/* ============================================================================
+   RWD 響應式斷點 2：平板直向與手機 (<= 820px) — 抽屜式卡片最大化 3D 觸控視野
+   ============================================================================ */
+@media (max-width: 820px) {
+  .brand-titles p { display: none; }
+  .metar-strip { display: none; }
+  .desktop-tip { display: none; }
+  .mobile-tip { display: inline; }
+  .mobile-only-btn { display: inline-flex; }
+
+  #top-bar {
+    padding: 6px 9px;
+    top: calc(6px + var(--safe-top));
+    left: calc(6px + var(--safe-left));
+    right: calc(6px + var(--safe-right));
+    gap: 6px;
+  }
+
+  .wayfinding-badge {
+    font-size: 11.5px;
+    padding: 4px 7px;
+  }
+
+  .brand-titles h1 {
+    font-size: 13px;
+  }
+
+  .action-btn {
+    padding: 6px 8.5px;
+    font-size: 11px;
+  }
+
+  /* 手機版左右面板改為底部上方懸浮抽屜卡，互斥開啟、預設可收合 */
+  #left-hud,
+  #right-hud {
+    top: auto;
+    bottom: calc(92px + var(--safe-bottom));
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    width: auto;
+    max-height: 46dvh;
+    z-index: 22;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  /* 行動版精簡雷達高度，把空間讓給互動資訊 */
+  #right-hud .radar-box {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 4px 8px;
+  }
+
+  #right-hud #radar-canvas {
+    width: 132px;
+    height: 90px;
+  }
+
+  #right-hud .radar-legend {
+    flex-direction: column;
+    width: auto;
+    gap: 4px;
+  }
+
+  body.mobile-hide-left #left-hud {
+    transform: translateY(130%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  body.mobile-hide-right #right-hud {
+    transform: translateY(130%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #bottom-dock {
+    bottom: calc(6px + var(--safe-bottom));
+    left: calc(6px + var(--safe-left));
+    right: calc(6px + var(--safe-right));
+    width: auto;
+    transform: none;
+    max-width: none;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .preset-btn,
+  .env-btn {
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+
+  #gesture-hint {
+    display: none;
+  }
+
+  .world-label {
+    font-size: 10.5px;
+    padding: 3px 6px;
+  }
+}
+
+/* ============================================================================
+   RWD 響應式斷點 3：手機橫向全螢幕賞機模式 (Landscape Mobile)
+   ============================================================================ */
+@media (max-height: 520px) and (orientation: landscape) {
+  #top-bar {
+    top: calc(4px + var(--safe-top));
+    padding: 4px 10px;
+  }
+
+  .brand-titles p,
+  .metar-strip,
+  .secondary-row {
+    display: none;
+  }
+
+  #bottom-dock {
+    bottom: calc(4px + var(--safe-bottom));
+    padding: 4px 8px;
+  }
+
+  .hud-panel {
+    top: calc(46px + var(--safe-top));
+    bottom: auto;
+    width: 245px;
+    max-height: calc(100dvh - 102px - var(--safe-top) - var(--safe-bottom));
+  }
+
+  #left-hud { left: calc(8px + var(--safe-left)); right: auto; }
+  #right-hud { right: calc(8px + var(--safe-right)); left: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-panel,
+  .world-label .speech-pop {
+    transition: none;
+    animation: none;
+  }
+}

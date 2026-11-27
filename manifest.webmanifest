@@ -1,0 +1,41 @@
+{
+  "id": "./index.html",
+  "name": "TPE-X 亞太樞紐國際機場 3D 數位雙生與互動營運中心",
+  "short_name": "3D國際機場",
+  "description": "以 Three.js 與 Tone.js 打造的擬真 3D 國際機場互動沙盒，涵蓋航廈大廳、動態起降客機、VIP 直升機、機場捷運、美食廣場、兒童遊樂區、頂樓觀景台與過境旅館。",
+  "lang": "zh-Hant",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09111a",
+  "theme_color": "#f5b700",
+  "categories": ["simulation", "entertainment", "education", "travel"],
+  "icons": [
+    {
+      "src": "./icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
